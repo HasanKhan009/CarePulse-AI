@@ -1,4 +1,3 @@
-import io
 import os
 import re
 import uuid
@@ -7,10 +6,10 @@ import joblib
 import numpy as np
 import pandas as pd
 import streamlit as st
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.model_selection import train_test_split
 
 from train_model import generate_synthetic_dataset
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.model_selection import train_test_split
 
 st.set_page_config(
     page_title="CarePulse AI — Smart Hospital Portal",
@@ -18,6 +17,7 @@ st.set_page_config(
     layout="wide",
 )
 
+# Custom Styling (Zero Arabic, Clean Clinical Palette)
 st.markdown(
     """
     <style>
@@ -90,13 +90,6 @@ LAB_REFERENCE_RANGES = {
     "tsh": {"unit": "mIU/L", "low": 0.4, "high": 4.0, "plain": "Thyroid-stimulating hormone that regulates metabolism."},
 }
 
-SAMPLE_LAB_REPORT = (
-    "Hemoglobin: 10.6 g/dL\n"
-    "WBC: 12.4 10^3/uL\n"
-    "Glucose: 118 mg/dL\n"
-    "LDL: 142 mg/dL"
-)
-
 
 @st.cache_resource
 def load_or_train_triage_model():
@@ -112,12 +105,7 @@ def load_or_train_triage_model():
         X, y, test_size=0.2, random_state=42, stratify=y
     )
     model = RandomForestClassifier(
-        n_estimators=250,
-        max_depth=12,
-        min_samples_split=4,
-        min_samples_leaf=2,
-        class_weight="balanced",
-        random_state=42,
+        n_estimators=200, max_depth=12, class_weight="balanced", random_state=42
     )
     model.fit(X_train, y_train)
     acc = float((model.predict(X_test) == y_test).mean())
@@ -197,8 +185,8 @@ def generate_llm_explanation(prompt_text: str, api_key: str):
                     "role": "system",
                     "content": (
                         "You are a careful clinical communication assistant. Explain health information in "
-                        "clear, calm plain language without diagnosing. Include 2-3 helpful questions for the "
-                        "doctor and remind the patient to confirm with a licensed physician."
+                        "clear, calm plain language without diagnosing. Always include a reminder to confirm "
+                        "with a licensed physician."
                     ),
                 },
                 {"role": "user", "content": prompt_text},
@@ -220,11 +208,12 @@ def extract_uploaded_text(uploaded_file) -> str:
     if name.endswith(".txt") or name.endswith(".csv"):
         try:
             return raw_bytes.decode("utf-8")
-        except UnicodeDecodeError as exc:
-            raise ValueError("File encoding is not valid UTF-8 text.") from exc
+        except UnicodeDecodeError:
+            raise ValueError("File encoding is not valid UTF-8 text.")
     if name.endswith(".pdf"):
         try:
             from pypdf import PdfReader
+            import io
 
             reader = PdfReader(io.BytesIO(raw_bytes))
             pages_text = [page.extract_text() or "" for page in reader.pages]
@@ -233,15 +222,11 @@ def extract_uploaded_text(uploaded_file) -> str:
                 raise ValueError("PDF contained no readable text layer.")
             return combined
         except Exception as exc:
-            raise ValueError(f"Unable to parse PDF file cleanly: {exc}") from exc
+            raise ValueError(f"Unable to parse PDF file cleanly: {exc}")
     raise ValueError("Unsupported file type. Please upload a .txt, .csv, or .pdf file.")
 
 
-if "lab_report_text" not in st.session_state:
-    st.session_state["lab_report_text"] = ""
-if "last_uploaded_file_name" not in st.session_state:
-    st.session_state["last_uploaded_file_name"] = None
-
+# Header
 st.markdown(
     """
     <div class="main-header">
@@ -266,6 +251,7 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# Sidebar Controls
 with st.sidebar:
     st.header("Patient Session & Settings")
     patient_name = st.text_input("Patient Full Name", value="Jordan Taylor")
@@ -279,7 +265,7 @@ with st.sidebar:
         help="Leave blank to run 100% locally with built-in deterministic clinical explanations.",
     )
 
-model, _ = load_or_train_triage_model()
+model, metrics = load_or_train_triage_model()
 
 tab1, tab2, tab3, tab4 = st.tabs(
     [
@@ -290,6 +276,9 @@ tab1, tab2, tab3, tab4 = st.tabs(
     ]
 )
 
+# ==============================================================================
+# MODULE A: SMART APPOINTMENT BOOKING ENGINE
+# ==============================================================================
 with tab1:
     st.subheader("Module A: Symptom-to-Specialty Booking Engine")
     st.write("Describe your symptoms and severity to receive a specialty recommendation and appointment slot.")
@@ -313,11 +302,7 @@ with tab1:
             cough_or_breath = st.checkbox("Cough or shortness of breath")
             fever_or_fatigue = st.checkbox("Fever or unusual fatigue")
 
-        preferred_date = st.date_input(
-            "Preferred Appointment Date",
-            min_value=date.today(),
-            value=date.today() + timedelta(days=1),
-        )
+        preferred_date = st.date_input("Preferred Appointment Date", min_value=date.today(), value=date.today() + timedelta(days=1))
         book_clicked = st.button("Analyze Symptoms & Recommend Slot", type="primary")
 
     with col_right:
@@ -359,11 +344,7 @@ with tab1:
                     unsafe_allow_html=True,
                 )
 
-            slot_window = (
-                "Immediate / Next Available Emergency Bay"
-                if pred_specialty == "Urgent Emergency Care"
-                else f"{preferred_date.strftime('%A, %b %d, %Y')} — 10:30 AM"
-            )
+            slot_window = "Immediate / Next Available Emergency Bay" if pred_specialty == "Urgent Emergency Care" else f"{preferred_date.strftime('%A, %b %d, %Y')} — 10:30 AM"
 
             st.markdown(
                 f"""
@@ -382,6 +363,9 @@ with tab1:
             ).sort_values("Probability (%)", ascending=False)
             st.dataframe(prob_df, use_container_width=True, hide_index=True)
 
+# ==============================================================================
+# MODULE B: INSURANCE COVERAGE & CO-PAY ESTIMATOR
+# ==============================================================================
 with tab2:
     st.subheader("Module B: Insurance Verification & Co-Pay Estimator")
     st.write("Check estimated coverage, remaining deductible impact, and expected co-pay before your visit.")
@@ -401,12 +385,8 @@ with tab2:
                 "Urgent Care Evaluation",
             ],
         )
-        estimated_charge = st.number_input(
-            "Estimated Procedure Charge (SAR)", min_value=50.0, max_value=50000.0, value=650.0, step=50.0
-        )
-        deductible_met = st.number_input(
-            "Annual Deductible Already Met (SAR)", min_value=0.0, max_value=10000.0, value=300.0, step=50.0
-        )
+        estimated_charge = st.number_input("Estimated Procedure Charge (SAR)", min_value=50.0, max_value=50000.0, value=650.0, step=50.0)
+        deductible_met = st.number_input("Annual Deductible Already Met (SAR)", min_value=0.0, max_value=10000.0, value=300.0, step=50.0)
 
     if st.button("Verify Coverage & Estimate Co-Pay", type="primary"):
         cleaned_policy = (policy_id or "").strip()
@@ -441,29 +421,37 @@ with tab2:
                 unsafe_allow_html=True,
             )
 
+# ==============================================================================
+# MODULE C: LAB REPORT PLAIN-LANGUAGE TRANSLATOR & FLAG DETECTOR
+# ==============================================================================
 with tab3:
     st.subheader("Module C: Lab Report Plain-Language Translator & Flag Detector")
     st.write("Paste lab values or upload a `.txt`, `.csv`, or `.pdf` report to flag abnormal markers and get plain-language explanations.")
 
-    file_error = None
+    sample_lab = (
+        "Hemoglobin: 10.6 g/dL\n"
+        "WBC: 12.4 10^3/uL\n"
+        "Glucose: 118 mg/dL\n"
+        "LDL: 142 mg/dL"
+    )
+
+    use_sample = st.button("Load Sample Lab Report")
     uploaded_file = st.file_uploader("Upload Lab Report (.txt, .csv, .pdf)", type=["txt", "csv", "pdf"])
-    if uploaded_file is not None and uploaded_file.name != st.session_state["last_uploaded_file_name"]:
-        st.session_state["last_uploaded_file_name"] = uploaded_file.name
+
+    default_text = sample_lab if use_sample else ""
+    file_error = None
+    if uploaded_file is not None:
         try:
-            st.session_state["lab_report_text"] = extract_uploaded_text(uploaded_file)
+            default_text = extract_uploaded_text(uploaded_file)
         except ValueError as err:
             file_error = str(err)
-
-    if st.button("Load Sample Lab Report"):
-        st.session_state["lab_report_text"] = SAMPLE_LAB_REPORT
-        file_error = None
 
     if file_error:
         st.error(f"File Upload Error: {file_error}")
 
     lab_text = st.text_area(
         "Lab Report Text (Format: Biomarker: Value Unit)",
-        key="lab_report_text",
+        value=default_text,
         height=140,
         placeholder="Example:\nHemoglobin: 10.6 g/dL\nGlucose: 92 mg/dL",
     )
@@ -497,15 +485,12 @@ with tab3:
                 summary_text = (
                     f"Out of {len(findings)} parsed lab markers, {len(flagged)} marker(s) were flagged outside "
                     f"standard reference ranges: {flagged_names}. Flagged numbers do not automatically confirm a "
-                    f"specific diagnosis and should be reviewed with your ordering clinician alongside your symptoms. "
-                    f"Suggested questions for your doctor: (1) Could these results relate to my current symptoms or "
-                    f"medications? (2) Do I need repeat testing or follow-up labs?"
+                    f"specific diagnosis and should be reviewed with your ordering clinician alongside your symptoms."
                 )
             else:
                 summary_text = (
                     f"All {len(findings)} parsed lab markers fall within the listed reference ranges. "
-                    f"Always review results with your healthcare provider to interpret them in your full clinical context. "
-                    f"Suggested question for your doctor: Do any borderline numbers warrant monitoring at my next checkup?"
+                    f"Always review results with your healthcare provider to interpret them in your full clinical context."
                 )
 
             llm_reply = generate_llm_explanation(
@@ -514,6 +499,9 @@ with tab3:
             )
             st.info(llm_reply if llm_reply else summary_text)
 
+# ==============================================================================
+# MODULE D: CONDITIONAL SICK LEAVE CERTIFICATE GENERATOR
+# ==============================================================================
 with tab4:
     st.subheader("Module D: Conditional Sick Leave Certificate Generator")
     st.write("Draft a structured, verifiable sick leave summary aligned with visit type, severity, and rest-day guidelines.")
@@ -551,13 +539,13 @@ with tab4:
             cert_text = (
                 "CAREPULSE AI - DRAFT SICK LEAVE CERTIFICATE SUMMARY\n"
                 "--------------------------------------------------\n"
-                f"Verification ID    : {cert_id}\n"
-                f"Status             : DRAFT - PENDING PHYSICIAN AUTHORIZATION\n"
-                f"Patient Name       : {patient_name}\n"
-                f"Visit Type         : {visit_type}\n"
-                f"Clinical Summary   : {diagnosis_note.strip()}\n"
-                f"Severity Level     : {severity_level}\n"
-                f"Recommended Rest   : {approved_days} day(s) ({start_leave_date} to {end_leave_date})\n"
+                f"Verification ID   : {cert_id}\n"
+                f"Status            : DRAFT - PENDING PHYSICIAN AUTHORIZATION\n"
+                f"Patient Name      : {patient_name}\n"
+                f"Visit Type        : {visit_type}\n"
+                f"Clinical Summary  : {diagnosis_note.strip()}\n"
+                f"Severity Level    : {severity_level}\n"
+                f"Recommended Rest  : {approved_days} day(s) ({start_leave_date} to {end_leave_date})\n"
                 f"Reviewing Clinician: {attending_physician}\n"
                 "--------------------------------------------------\n"
                 "Note: This AI-assisted draft requires licensed clinician verification "
