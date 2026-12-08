@@ -9,7 +9,28 @@ CarePulse AI is a prototype smart hospital patient portal built for the **Princi
 
 ## Setup & Reproduction Instructions
 
-1. Install Python 3.10+ and create/open the project folder `CarePulse-AI`.
+1. Install Python 3.10+ and open the project folder `CarePulse-AI`.
 2. Install dependencies:
    ```bash
    pip install -r requirements.txt
+   ```
+3. Train and evaluate the triage model (generates `synthetic_hospital_data.csv`, `model_evaluation.png`, and `triage_model.joblib`):
+   ```bash
+   python train_model.py
+   ```
+4. Launch the Streamlit app:
+   ```bash
+   streamlit run app.py
+   ```
+
+*(Note: If `triage_model.joblib` is not present when `app.py` starts, the app will automatically train a fallback `RandomForestClassifier` on the synthetic dataset.)*
+
+## Optional LLM Configuration
+
+The app runs locally out of the box with deterministic rules and plain-language summaries. To enable LLM-generated lab explanations in **Module C**, enter an OpenAI API key in the sidebar (`gpt-4o-mini` is used when a key is provided).
+
+## Safety & Limitations
+
+* **Not Medical Advice:** Built on synthetic data for educational and decision-support demonstration purposes only; it does not diagnose conditions, prescribe treatment, or replace licensed clinicians.
+* **Emergency Escalation:** Red-flag text keywords and high-severity/chest-symptom inputs trigger urgent emergency guidance rather than routine clinic scheduling.
+* **Draft Certificates:** Sick leave outputs are marked as drafts requiring licensed physician review and official hospital issuance.
