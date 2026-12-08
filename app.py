@@ -350,9 +350,9 @@ with tab1:
                 f"""
                 <div class="result-card">
                     <h4 style="margin-top:0; color:#0F766E;">Recommended Specialty: {pred_specialty}</h4>
-                    <p><strong>Model Confidence:</strong> {confidence:.1f}%</p>
-                    <p><strong>Suggested Slot:</strong> {slot_window}</p>
-                    <p style="margin-bottom:0;"><strong>Booking Reference:</strong> CP-APT-{str(uuid.uuid4())[:6].upper()}</p>
+                    <p style="color:#0B5650;"><strong>Model Confidence:</strong> {confidence:.1f}%</p>
+                    <p style="color:#0B5650;"><strong>Suggested Slot:</strong> {slot_window}</p>
+                    <p style="margin-bottom:0; color:#0B5650;"><strong>Booking Reference:</strong> CP-APT-{str(uuid.uuid4())[:6].upper()}</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
@@ -412,10 +412,10 @@ with tab2:
                 f"""
                 <div class="result-card">
                     <h4 style="margin-top:0; color:#0F766E;">Coverage Estimate for Policy {cleaned_policy.upper()}</h4>
-                    <p><strong>Estimated Approval Likelihood:</strong> {approval_prob}% ({tier} • {in_network})</p>
-                    <p><strong>Deductible Applied Now:</strong> {deductible_applied:.2f} SAR | <strong>Co-Pay Share:</strong> {copay_amount:.2f} SAR</p>
-                    <p><strong>Estimated Patient Out-of-Pocket Total:</strong> {total_patient_est:.2f} SAR</p>
-                    <p style="margin-bottom:0;"><strong>Estimated Insurer Coverage:</strong> {insurer_est:.2f} SAR</p>
+                    <p style="color:#0B5650;"><strong>Estimated Approval Likelihood:</strong> {approval_prob}% ({tier} • {in_network})</p>
+                    <p style="color:#0B5650;"><strong>Deductible Applied Now:</strong> {deductible_applied:.2f} SAR | <strong>Co-Pay Share:</strong> {copay_amount:.2f} SAR</p>
+                    <p style="color:#0B5650;"><strong>Estimated Patient Out-of-Pocket Total:</strong> {total_patient_est:.2f} SAR</p>
+                    <p style="margin-bottom:0; color:#0B5650;"><strong>Estimated Insurer Coverage:</strong> {insurer_est:.2f} SAR</p>
                 </div>
                 """,
                 unsafe_allow_html=True,
